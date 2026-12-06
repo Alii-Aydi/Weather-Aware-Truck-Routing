@@ -1,0 +1,41 @@
+# Local parity with production (Postgres + Redis). Optional: without it the
+# backend falls back to SQLite + an in-process cache.
+#
+#   docker compose up -d db redis
+#   # then in backend/.env:
+#   DATABASE_URL=postgres://truck:truck@localhost:5432/truck
+#   REDIS_URL=redis://localhost:6379/0
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: truck
+      POSTGRES_PASSWORD: truck
+      POSTGRES_DB: truck
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U truck"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://truck:truck@db:5432/truck
+      REDIS_URL: redis://redis:6379/0
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+    ports: ["8000:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    profiles: ["full"]
+
+volumes:
+  pgdata:

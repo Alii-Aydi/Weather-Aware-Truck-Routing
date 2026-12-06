@@ -1,0 +1,9 @@
+{
+  "venvPath": "backend",
+  "venv": ".venv",
+  "include": ["backend"],
+  "exclude": ["**/node_modules", "**/__pycache__", "backend/.venv", "backend/staticfiles"],
+  "executionEnvironments": [{ "root": "backend" }],
+  "pythonVersion": "3.14",
+  "typeCheckingMode": "standard"
+}
