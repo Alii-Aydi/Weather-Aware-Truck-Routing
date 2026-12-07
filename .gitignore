@@ -31,5 +31,10 @@ frontend/playwright-report/
 .DS_Store
 Thumbs.db
 
-# Claude Code: personal settings stay local
-.claude/settings.local.json
+# Local-only working files: AI assistant config, private notes, internal plan
+.claude/
+CLAUDE.md
+todo.md
+docs/PLAN.md
+.coverage
+docs/loom-script.md

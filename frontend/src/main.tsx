@@ -1,4 +1,5 @@
 import './map/maplibreWorker'
+import '@fontsource-variable/overpass'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './index.css'
 

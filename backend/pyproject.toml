@@ -19,6 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2",
+    "pytest-cov>=7.1.0",
     "pytest-django>=4.14",
     "pytest-env>=1.9.0",
     "respx>=0.23",
@@ -34,7 +35,14 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["ignore:No directory at:UserWarning"]
-env = ["DJANGO_SECRET_KEY=test-only-not-secret", "DJANGO_DEBUG=0"]
+# Tests never touch real services, whatever backend/.env contains (read_env doesn't override).
+env = [
+    "DJANGO_SECRET_KEY=test-only-not-secret",
+    "DJANGO_DEBUG=0",
+    "DATABASE_URL=sqlite://:memory:",
+    "REDIS_URL=",
+    "TOMTOM_API_KEY=",
+]
 
 [tool.ruff]
 line-length = 100
@@ -43,3 +51,5 @@ extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "DJ", "RUF", "PT"]
+# Django/DRF declare config as mutable class attributes (Meta.ordering, inlines, throttle_classes).
+ignore = ["RUF012"]

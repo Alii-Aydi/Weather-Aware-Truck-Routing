@@ -78,7 +78,17 @@ DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 REDIS_URL = env("REDIS_URL", default="")
 CACHES = {
     "default": (
-        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}
+        {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            # A cache outage degrades to misses (integrations/cache.py). The 10 s default suits a
+            # far-away dev machine; Cloud Run sits next to Upstash and sets 2 s so several cache
+            # calls can't add up past the 60 s request timeout.
+            "OPTIONS": {
+                "socket_connect_timeout": env.float("REDIS_CONNECT_TIMEOUT_S", default=10.0),
+                "socket_timeout": 5,
+            },
+        }
         if REDIS_URL
         else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
     ),
@@ -96,12 +106,16 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["trips.throttles.AnonThrottle"],
     "DEFAULT_THROTTLE_RATES": {
         "anon": env("THROTTLE_ANON", default="120/min"),
         "trip_plan": env("THROTTLE_TRIP_PLAN", default="10/min"),
     },
     "UNAUTHENTICATED_USER": None,
+    "EXCEPTION_HANDLER": "trips.api.api_exception_handler",
+    # Cloud Run's front end appends the real client IP to X-Forwarded-For; trust exactly one hop
+    # so clients can't dodge throttles by sending their own header.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
 }
 
 CORS_ALLOWED_ORIGINS = env.list(
@@ -114,6 +128,8 @@ CORS_ALLOWED_ORIGIN_REGEXES = env.list("CORS_ALLOWED_ORIGIN_REGEXES", default=[]
 
 TOMTOM_API_KEY = env("TOMTOM_API_KEY", default="")
 HTTP_TIMEOUT_SECONDS = env.float("HTTP_TIMEOUT_SECONDS", default=15.0)
+# Empty tractor-trailer weight added to the load for the routing engine's weight restrictions.
+TRUCK_TARE_LB = env.int("TRUCK_TARE_LB", default=35_000)
 
 # --- i18n / time ------------------------------------------------------------
 
@@ -144,4 +160,10 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        # httpx logs every request URL at INFO, and TomTom's API key travels in the query
+        # string. Keep these at WARNING so keys can never reach the logs.
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
 }
