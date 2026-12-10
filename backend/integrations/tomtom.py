@@ -1,8 +1,9 @@
-"""TomTom Routing (Calculate Route v1, truck mode) and Fuzzy Search clients.
+"""TomTom Routing (Calculate Route v1, truck mode), Fuzzy Search and Reverse Geocode clients.
 
 Free tier: 2,500 non-tile requests/day. Docs:
 https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route
 https://docs.tomtom.com/search-api/documentation/search-service/fuzzy-search
+https://docs.tomtom.com/search-api/documentation/reverse-geocoding-service/reverse-geocode
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ BASE_URL = "https://api.tomtom.com"
 PROVIDER = "TomTom"
 KG_PER_LB = 0.453_592_37
 NO_ROUTE_CODES = frozenset({"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE", "CANNOT_RESTORE_BASEROUTE"})
+PIN_KIND = "Pin"  # a place picked on the map rather than found by name
 
 
 @dataclass(frozen=True)
@@ -97,7 +99,8 @@ class TomTomClient:
                 ) from exc
 
         code = _error_code(response)
-        log.warning("tomtom %s -> HTTP %s %s", path.split("/")[2], response.status_code, code)
+        # path is /<api>/<version>/<endpoint>/...: log the endpoint, never the query after it.
+        log.warning("tomtom %s -> HTTP %s %s", path.split("/")[3], response.status_code, code)
         if response.status_code == 400 and code in NO_ROUTE_CODES:
             raise NoRouteError(code)
         if response.status_code in (401, 403):
@@ -121,6 +124,22 @@ class TomTomClient:
             {"typeahead": "true", "limit": limit, "countrySet": countries},
         )
         return [place for item in data.get("results", []) if (place := _place(item))]
+
+    def reverse_geocode(self, lat: float, lon: float) -> Place | None:
+        """Names a point picked on the map; None where TomTom has no address (open water).
+
+        The place keeps the picked coordinates, not the matched address's: the pin stays where
+        it was dropped, and routing snaps it to the nearest road anyway.
+        """
+        data = self._get(f"/search/2/reverseGeocode/{lat:.6f},{lon:.6f}.json", {})
+        for item in data.get("addresses", []):
+            address = item.get("address") or {}
+            label = address.get("freeformAddress") or ", ".join(
+                p for p in (address.get("municipality"), address.get("countrySubdivision")) if p
+            )
+            if label:
+                return Place(label=label, lat=lat, lon=lon, kind=PIN_KIND)
+        return None
 
     # --- routing ---------------------------------------------------------------------------
 

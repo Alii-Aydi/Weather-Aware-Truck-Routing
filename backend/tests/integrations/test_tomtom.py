@@ -175,3 +175,50 @@ def test_search_query_is_encoded_as_one_path_segment(client, respx_mock):
     assert route.calls.last.request.url.raw_path.decode().startswith(
         "/search/2/search/Dallas%2FFort%20Worth%3Fx%23y.json?"
     )
+
+
+REVERSE_URL = "https://api.tomtom.com/search/2/reverseGeocode/"
+
+
+def test_reverse_geocode_keeps_the_picked_point_and_names_it(client, respx_mock):
+    route = respx_mock.get(url__startswith=REVERSE_URL).respond(
+        json={
+            "addresses": [
+                {
+                    "address": {"freeformAddress": "1200 S Polk St, Amarillo, TX 79101"},
+                    "position": "35.200310,-101.800720",
+                }
+            ]
+        }
+    )
+
+    place = client.reverse_geocode(35.2, -101.8)
+
+    assert place is not None
+    assert (place.label, place.lat, place.lon, place.kind) == (
+        "1200 S Polk St, Amarillo, TX 79101",
+        35.2,
+        -101.8,
+        "Pin",
+    )
+    assert (
+        route.calls.last.request.url.path == "/search/2/reverseGeocode/35.200000,-101.800000.json"
+    )
+
+
+def test_reverse_geocode_falls_back_to_the_locality(client, respx_mock):
+    respx_mock.get(url__startswith=REVERSE_URL).respond(
+        json={"addresses": [{"address": {"municipality": "Amarillo", "countrySubdivision": "TX"}}]}
+    )
+
+    place = client.reverse_geocode(35.2, -101.8)
+
+    assert place is not None
+    assert place.label == "Amarillo, TX"
+
+
+@pytest.mark.parametrize("body", [{"addresses": []}, {"addresses": [{"address": {}}]}, {}])
+def test_reverse_geocode_without_an_address_is_none(client, respx_mock, body):
+    respx_mock.get(url__startswith=REVERSE_URL).respond(json=body)
+
+    assert client.reverse_geocode(0.0, -140.0) is None

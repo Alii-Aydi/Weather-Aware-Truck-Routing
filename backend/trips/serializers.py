@@ -246,6 +246,13 @@ class TripSerializer(serializers.ModelSerializer):
         }
 
 
+class PointQuerySerializer(serializers.Serializer):
+    """?lat=&lon= of a point picked on the map. DRF already rejects nan and inf."""
+
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+
+
 class PlaceSerializer(serializers.Serializer):
     label = serializers.CharField()
     lat = serializers.FloatField()

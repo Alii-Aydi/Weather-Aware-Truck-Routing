@@ -22,6 +22,7 @@ const KIND_LABELS: Record<string, string> = {
   'Point Address': 'Address',
   'Address Range': 'Address',
   POI: 'Place',
+  Pin: 'Dropped pin',
 }
 
 function noOptionsMessage(input: string, isError: boolean, isFetching: boolean): string {
@@ -43,7 +44,10 @@ interface Props {
 export function PlaceField({ id, label, value, onChange, error }: Props) {
   const [input, setInput] = useState(value?.label ?? '')
   const query = useDebounced(input.trim(), 250)
-  const skip = query.length < 3 || query === value?.label
+  // No search while the box shows the chosen place: checking `input` too (not only the debounced
+  // query) stops a stale search for the old text when the place changes from outside (map pin).
+  const showsValue = input.trim() === value?.label
+  const skip = query.length < 3 || showsValue || query === value?.label
   const { data, isFetching, isError } = useGeocodeQuery(query, { skip })
   const options = skip ? (value ? [value] : []) : (data ?? [])
 
@@ -82,7 +86,13 @@ export function PlaceField({ id, label, value, onChange, error }: Props) {
         )
       }}
       renderInput={(params) => (
-        <TextField {...params} label={label} error={Boolean(error)} helperText={error} />
+        <TextField
+          {...params}
+          label={label}
+          placeholder="City or address, or click the map"
+          error={Boolean(error)}
+          helperText={error}
+        />
       )}
     />
   )

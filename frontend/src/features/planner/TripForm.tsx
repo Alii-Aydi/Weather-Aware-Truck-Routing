@@ -17,9 +17,9 @@ import Typography from '@mui/material/Typography'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { usePlanTripMutation } from '../../app/api'
-import { useAppDispatch } from '../../app/store'
-import type { ApiError, Interval, Place, Trip, TripRequest, WindMetric } from '../../app/types'
-import { openTrip, setEditing } from '../../app/uiSlice'
+import { useAppDispatch, useAppSelector } from '../../app/store'
+import type { ApiError, Interval, Trip, TripRequest, WindMetric } from '../../app/types'
+import { cancelEditing, openTrip, setDraftPlace, swapDraft } from '../../app/uiSlice'
 import { localInputValue, zoneName } from '../../lib/time'
 import { PlaceField } from './PlaceField'
 
@@ -83,8 +83,8 @@ export function TripForm({ trip }: { trip?: Trip }) {
   const dispatch = useAppDispatch()
   const [planTrip, { isLoading }] = usePlanTripMutation()
 
-  const [origin, setOrigin] = useState<Place | null>(trip ? trip.origin : null)
-  const [destination, setDestination] = useState<Place | null>(trip ? trip.destination : null)
+  // Start and destination are shared with the map, where they can be dropped and dragged as pins.
+  const { origin, destination } = useAppSelector((s) => s.ui.draft)
   // Editing a trip planned for later keeps its departure instead of quietly switching to "now".
   const [plannedFor] = useState(() =>
     trip && Date.parse(trip.departure_utc) > Date.now() + 60_000
@@ -112,15 +112,10 @@ export function TripForm({ trip }: { trip?: Trip }) {
     }
   }
 
-  const swap = () => {
-    setOrigin(destination)
-    setDestination(origin)
-  }
-
   const validate = (): FieldErrors => {
     const next: FieldErrors = {}
-    if (!origin) next.origin = 'Choose a starting point from the list.'
-    if (!destination) next.destination = 'Choose a destination from the list.'
+    if (!origin) next.origin = 'Choose a starting point from the list, or click the map.'
+    if (!destination) next.destination = 'Choose a destination from the list, or click the map.'
     const pounds = parsePounds(load)
     if (!Number.isInteger(pounds) || pounds < 0 || pounds > MAX_LOAD_LB) {
       next.load_lb = `Enter a whole number from 0 to ${MAX_LOAD_LB.toLocaleString('en-US')}.`
@@ -163,20 +158,20 @@ export function TripForm({ trip }: { trip?: Trip }) {
               id="origin"
               label="From"
               value={origin}
-              onChange={setOrigin}
+              onChange={(place) => dispatch(setDraftPlace({ role: 'origin', place }))}
               error={errors.origin}
             />
             <PlaceField
               id="destination"
               label="To"
               value={destination}
-              onChange={setDestination}
+              onChange={(place) => dispatch(setDraftPlace({ role: 'destination', place }))}
               error={errors.destination}
             />
           </Stack>
           <Tooltip title="Swap start and destination">
             <IconButton
-              onClick={swap}
+              onClick={() => dispatch(swapDraft())}
               aria-label="Swap start and destination"
               sx={{ position: 'absolute', right: -4, top: '50%', transform: 'translateY(-50%)' }}
             >
@@ -303,7 +298,7 @@ export function TripForm({ trip }: { trip?: Trip }) {
               <Button
                 variant="text"
                 size="large"
-                onClick={() => dispatch(setEditing(false))}
+                onClick={() => dispatch(cancelEditing())}
                 disabled={isLoading}
               >
                 Cancel

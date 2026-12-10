@@ -10,7 +10,7 @@ import { useState } from 'react'
 
 import { useAppDispatch } from '../../app/store'
 import type { Trip } from '../../app/types'
-import { setEditing } from '../../app/uiSlice'
+import { editTrip } from '../../app/uiSlice'
 import { formatLocal } from '../../lib/time'
 import { formatPounds } from '../../lib/units'
 import { CheckpointTable } from './CheckpointTable'
@@ -47,7 +47,7 @@ function TripSummary({ trip }: { trip: Trip }) {
           size="small"
           variant="outlined"
           startIcon={<EditIcon />}
-          onClick={() => dispatch(setEditing(true))}
+          onClick={() => dispatch(editTrip(trip))}
         >
           Edit trip
         </Button>

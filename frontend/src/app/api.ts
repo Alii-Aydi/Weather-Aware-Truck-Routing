@@ -16,6 +16,12 @@ export const api = createApi({
       keepUnusedDataFor: 300,
     }),
 
+    /** Names a pin dropped on the map (nearest address, or its coordinates). */
+    reverseGeocode: build.query<Place, { lat: number; lon: number }>({
+      query: (point) => ({ url: 'reverse-geocode', params: point }),
+      keepUnusedDataFor: 300,
+    }),
+
     planTrip: build.mutation<Trip, TripRequest>({
       query: (body) => ({ url: 'trips', method: 'POST', body }),
       // Seed getTrip so opening /trip/<id> right after planning costs no request.

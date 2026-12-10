@@ -107,3 +107,16 @@ export function boundsOf(paths: LonLat[][]): [LonLat, LonLat] {
     [east, north],
   ]
 }
+
+/** A map click as an API endpoint: rounded to 5 decimals (about 1 m), longitude wrapped into
+ * [-180, 180] (MapLibre reports e.g. 200 after panning across the antimeridian). */
+export function pinPoint(lon: number, lat: number): { lat: number; lon: number } {
+  const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180
+  const round = (value: number) => Math.round(value * 1e5) / 1e5 || 0 // no "-0"
+  return { lat: round(lat), lon: round(wrapped) }
+}
+
+/** Label for a pin before (or without) its address. Matches the API's own fallback label. */
+export function coordinateLabel(lat: number, lon: number): string {
+  return `${lat.toFixed(4)}, ${lon.toFixed(4)}`
+}

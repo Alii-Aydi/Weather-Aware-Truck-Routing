@@ -337,3 +337,66 @@ def test_geocode_returns_places_and_caches_them(client, mock_providers):
 def test_geocode_validates_query_length(client, mock_providers, query):
     assert client.get("/api/geocode", {"q": query}).status_code == 400
     assert not mock_providers.search.called
+
+
+# --- reverse geocode (a pin dropped on the map) ------------------------------------------------
+
+
+def _addresses(*labels: str) -> httpx.Response:
+    return httpx.Response(
+        200, json={"addresses": [{"address": {"freeformAddress": label}} for label in labels]}
+    )
+
+
+def test_reverse_geocode_names_the_pin_and_caches_by_cell(client, mock_providers):
+    mock_providers.reverse.mock(return_value=_addresses("1200 S Polk St, Amarillo, TX 79101"))
+
+    first = client.get("/api/reverse-geocode", {"lat": "35.2000012", "lon": "-101.8"})
+    nearby = client.get("/api/reverse-geocode", {"lat": "35.20003", "lon": "-101.8"})  # ~3 m off
+
+    assert first.status_code == 200
+    assert first.json() == {
+        "label": "1200 S Polk St, Amarillo, TX 79101",
+        "lat": 35.2,
+        "lon": -101.8,
+        "kind": "Pin",
+        "tz": "America/Chicago",
+    }
+    # Same cached name, but each answer keeps its own pin's coordinates.
+    assert nearby.json()["label"] == first.json()["label"]
+    assert nearby.json()["lat"] == 35.20003
+    assert mock_providers.reverse.call_count == 1
+
+
+def test_reverse_geocode_without_an_address_answers_with_the_coordinates(client, mock_providers):
+    mock_providers.reverse.mock(return_value=_addresses())
+
+    response = client.get("/api/reverse-geocode", {"lat": "35.2", "lon": "-101.8"})
+
+    assert response.status_code == 200
+    assert response.json()["label"] == "35.2000, -101.8000"
+
+
+def test_reverse_geocode_provider_failure_is_a_502(client, mock_providers):
+    mock_providers.reverse.mock(return_value=httpx.Response(503))
+
+    response = client.get("/api/reverse-geocode", {"lat": "35.2", "lon": "-101.8"})
+
+    assert response.status_code == 502
+    assert response.json()["code"] == "provider_error"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"lat": "35.2"},
+        {"lat": "91", "lon": "0"},
+        {"lat": "0", "lon": "-180.5"},
+        {"lat": "nan", "lon": "0"},
+        {"lat": "north", "lon": "0"},
+    ],
+)
+def test_reverse_geocode_validates_coordinates(client, mock_providers, params):
+    assert client.get("/api/reverse-geocode", params).status_code == 400
+    assert not mock_providers.reverse.called

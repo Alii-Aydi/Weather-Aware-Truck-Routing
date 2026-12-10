@@ -13,6 +13,7 @@ from trips.services import providers
 
 ROUTE_URL = "https://api.tomtom.com/routing/1/calculateRoute/"
 SEARCH_URL = "https://api.tomtom.com/search/2/search/"
+REVERSE_URL = "https://api.tomtom.com/search/2/reverseGeocode/"
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
@@ -131,5 +132,6 @@ def mock_providers(respx_mock):
         routes = respx_mock.get(url__startswith=ROUTE_URL).mock(side_effect=tomtom_responder())
         weather = respx_mock.get(WEATHER_URL).mock(side_effect=weather_responder())
         search = respx_mock.get(url__startswith=SEARCH_URL)
+        reverse = respx_mock.get(url__startswith=REVERSE_URL)
 
     return Mocks

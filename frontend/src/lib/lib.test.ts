@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   boundsOf,
+  coordinateLabel,
   cumulativeMiles,
   haversineMi,
   interpolateKnots,
+  pinPoint,
   positionAtMile,
   slicePath,
   type LonLat,
@@ -131,5 +133,19 @@ describe('risk & units', () => {
     expect(formatRiskMiles(0)).toBe('0 mi')
     expect(formatRiskMiles(4.25)).toBe('4.3 mi')
     expect(formatRiskMiles(34.4)).toBe('34 mi')
+  })
+})
+
+describe('map pins', () => {
+  it('rounds to about a metre and wraps longitude into [-180, 180]', () => {
+    expect(pinPoint(-101.8000049, 35.2000051)).toEqual({ lat: 35.20001, lon: -101.8 })
+    expect(pinPoint(258.2, 35.2)).toEqual({ lat: 35.2, lon: -101.8 })
+    expect(pinPoint(-461.8, 35.2)).toEqual({ lat: 35.2, lon: -101.8 })
+    expect(pinPoint(180, 0).lon).toBe(-180)
+    expect(Object.is(pinPoint(-0.000001, 0).lon, -0)).toBe(false)
+  })
+
+  it('labels a pin by its coordinates, like the API fallback', () => {
+    expect(coordinateLabel(35.2, -101.8)).toBe('35.2000, -101.8000')
   })
 })

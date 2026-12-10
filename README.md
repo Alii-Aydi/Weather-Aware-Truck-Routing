@@ -6,7 +6,11 @@ provided rules (adjusted for load weight), and recommends a route by weighing ri
 time. Everything is drawn on a map, together with a corridor weather heatmap you can scrub
 through the next 48 hours.
 
-- **Live app:** _Vercel URL_
+Pick the start and destination by typing a place, or by clicking the map: the first click sets
+From, the next sets To, and both pins can be dragged. The map opens where the user is, if the
+browser shares its location.
+
+- **Live app:** https://weather-aware-truck-routing-kappa-three.vercel.app/
 - **API health:** https://truck-routing-api-254475472529.us-east4.run.app/api/health
 - **Walkthrough:** _Loom URL_
 
@@ -163,6 +167,7 @@ requests a day.
 - Requests are batched (up to 100 locations each). A 429 response backs off and retries once, then
   degrades those checkpoints to Unknown instead of failing the trip.
 - The heatmap grid is sized so no more than 300 cells fall inside the corridor.
+- Place searches and the addresses of dropped pins are cached for a week (pins per ~10 m cell).
 - Rate limits: 120 requests/min per client and 10 trip plans/min. They fail open if Redis is down.
 
 ## Code layout
@@ -177,8 +182,9 @@ backend/
   tests/           domain table tests, mocked-HTTP integration tests, API tests
 frontend/src/
   app/             store, RTK Query API, UI slice, slider time store, URL sync
-  features/        planner form, results (recommendation, route cards, checkpoint table)
-  map/             MapLibre + deck.gl layers, timeline dock, legend, heatmap worker
+  features/        planner form (typeahead or map pins), results (recommendation, route cards,
+                   checkpoint table)
+  map/             MapLibre + deck.gl layers, planner pins, timeline dock, legend, heatmap worker
   lib/             formatting, units, risk labels and colours (no thresholds)
 ```
 

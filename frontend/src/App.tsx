@@ -53,7 +53,8 @@ export default function App() {
   let panel
   if (!tripId || editing) {
     panel = (
-      <Box sx={{ px: 2, pb: 3 }}>
+      // Top padding: the scrolling panel would clip the first field's floating label.
+      <Box sx={{ px: 2, pt: { md: 1.5 }, pb: 3 }}>
         <TripForm key={trip?.id ?? 'new'} trip={editing ? trip : undefined} />
       </Box>
     )
@@ -123,7 +124,7 @@ export default function App() {
         aria-label="Route map"
         sx={{ gridArea: 'map', position: 'relative', minHeight: 0 }}
       >
-        <MapView trip={trip} geoms={geoms} frames={frames} />
+        <MapView trip={trip} geoms={geoms} frames={frames} planning={!tripId || editing} />
         {trip && (
           <TimelineDock
             trip={trip}

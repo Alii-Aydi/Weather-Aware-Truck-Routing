@@ -7,14 +7,16 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from integrations import cache
+from integrations.tomtom import PIN_KIND, Place
 
 from .models import Trip
-from .serializers import PlaceSerializer, TripCreateSerializer, TripSerializer
+from .serializers import PlaceSerializer, PointQuerySerializer, TripCreateSerializer, TripSerializer
 from .services import heatmap, providers
 from .services.planner import plan_trip
 from .throttles import AnonThrottle, TripPlanThrottle
 
 GEOCODE_TTL_S = 7 * 24 * 3600
+PIN_CELL_DP = 4  # pins within the same ~10 m cell share one cached name
 
 
 @api_view(["GET"])
@@ -37,6 +39,24 @@ def geocode(request: Request) -> Response:
         places = PlaceSerializer(providers.tomtom().search(query), many=True).data
         cache.set_one(key, places, GEOCODE_TTL_S)
     return Response(places)
+
+
+@api_view(["GET"])
+@throttle_classes([AnonThrottle])
+def reverse_geocode(request: Request) -> Response:
+    """Names a point picked on the map: ?lat=&lon=. Answers with the picked coordinates and the
+    nearest address, or the coordinates themselves where there is none. Cached for a week."""
+    query = PointQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    lat = round(query.validated_data["lat"], 5)
+    lon = round(query.validated_data["lon"], 5)
+    key = cache.key("place-at", f"{lat:.{PIN_CELL_DP}f},{lon:.{PIN_CELL_DP}f}")
+    label = cache.get_one(key)
+    if label is None:
+        found = providers.tomtom().reverse_geocode(lat, lon)
+        label = found.label if found else f"{lat:.{PIN_CELL_DP}f}, {lon:.{PIN_CELL_DP}f}"
+        cache.set_one(key, label, GEOCODE_TTL_S)
+    return Response(PlaceSerializer(Place(label=label, lat=lat, lon=lon, kind=PIN_KIND)).data)
 
 
 class TripViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
